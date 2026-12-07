@@ -128,7 +128,7 @@ CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_outbox_status ON outbox(status);
 `;
 
-export function openDb(file: string = process.env.TODO_DB || ":memory:"): Db {
+export function openDb(file: string = process.env.TODO_DB || "data/todo.db"): Db {
   if (file !== ":memory:") fs.mkdirSync(path.dirname(path.resolve(/* turbopackIgnore: true */ file)), { recursive: true });
   const db = new Database(file);
   db.pragma("journal_mode = WAL");

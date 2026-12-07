@@ -51,7 +51,7 @@ Configure API keys across providers (OpenRouter, Google Gemini, Groq, Mistral, C
 ![Model Configuration Drawer](docs/screenshots/06-model-configuration.png)
 
 ### 7. Zero-Cloud Privacy & Local Storage
-All tasks, settings, and API keys reside exclusively in browser `localStorage` and temporary server memory. Export, import, or wipe your entire workspace with a single click.
+All tasks, settings, and API keys are saved in one SQLite file on your computer (`data/todo.db`). The browser keeps no copy. Wipe tasks, keys, or everything from the data drawer.
 ![Data Storage Drawer](docs/screenshots/07-data-storage-drawer.png)
 
 ### 8. Responsive Mobile Experience
@@ -78,9 +78,9 @@ Access your dashboard from your phone on the same Wi-Fi network with secure one-
 * **Provider Agnostic**: Seamlessly integrate OpenRouter, Google Gemini, Groq, Mistral, Cerebras, or local Ollama/vLLM endpoints.
 * **Instant Offline Demo**: Run in zero-configuration mock mode (`LLM_MODE=mock`) with simulated triage, worker, and reviewer responses.
 
-### 🔒 Zero-Disk Privacy Model
-* **Ephemeral In-Memory Database**: Better-SQLite3 operates purely in `:memory:` by default.
-* **Client-Side Rehydration**: Your browser's `localStorage` automatically syncs state and rehydrates the in-memory database on server restart. No SQLite files or user data are written to disk.
+### 🔒 Local-Only Privacy Model
+* **One local file**: data lives in `data/todo.db` (git-ignored). API keys in it are not encrypted, so treat the file as a secret.
+* **Nothing in the browser**: no tasks or keys are mirrored into `localStorage`.
 * **LAN Access Token Security**: Local network mode binds securely with `ACCESS_TOKEN` cookie verification and CSRF origin validation.
 
 ---
@@ -92,7 +92,7 @@ Access your dashboard from your phone on the same Wi-Fi network with secure one-
 | **Framework** | [Next.js 16.4.6](https://nextjs.org/) | App Router with Turbopack and Proxy Middleware |
 | **Frontend** | [React 19.3.1](https://react.dev/) | React Server Components and concurrent client hooks |
 | **Language** | [TypeScript 7.0](https://www.typescriptlang.org/) | Strict static typing across agents, routers, and UI |
-| **Database** | [Better-SQLite3 13.2.0](https://github.com/WiseLibs/better-sqlite3) | Native in-memory relational store with `localStorage` sync |
+| **Database** | [Better-SQLite3 13.2.0](https://github.com/WiseLibs/better-sqlite3) | Local relational store in `data/todo.db` |
 | **Markdown** | [React-Markdown 10.1.0](https://github.com/remarkjs/react-markdown) | GFM-compliant markdown rendering for agent deliverables |
 | **Validation** | [Zod 4.6.7](https://zod.dev/) | Strict runtime schema parsing for LLM JSON outputs |
 | **Typography** | [Fontsource Variable](https://fontsource.org/) | High-legibility Inter Tight and Bricolage Grotesque fonts |
@@ -113,7 +113,7 @@ to-do-agent/
 ├── src/
 │   ├── app/
 │   │   ├── api/                  # RESTful API endpoints
-│   │   │   ├── data/             # State export, import, and reset
+│   │   │   ├── data/             # Storage details and reset
 │   │   │   ├── health/           # Router health and model availability
 │   │   │   ├── llm/              # Model pool, provider keys, sync, and testing
 │   │   │   ├── outbox/           # Draft approval and rejection
@@ -223,7 +223,7 @@ To test the application immediately without providing API keys:
 |---|---|---|---|
 | `LLM_MODE` | **Yes** | Operating mode: `live` uses configured model pool; `mock` runs offline deterministic demo. | `live` |
 | `WORKER_CONCURRENCY` | No | Number of parallel worker lanes running simultaneously (integer between 1 and 8). | `3` |
-| `TODO_DB` | No | SQLite database path. Defaults to in-memory with browser `localStorage` sync. Set a path (e.g. `./data.db`) for disk storage. | `:memory:` |
+| `TODO_DB` | No | SQLite database path. `:memory:` keeps nothing after a restart. | `data/todo.db` |
 | `ACCESS_TOKEN` | Optional | Shared secret required when accessing over local Wi-Fi (`12+` characters). Enforced via cookie or `?token=` parameter. | `my-secret-wifi-token` |
 | `PORT` | No | Port on which the Next.js server listens. | `3000` |
 
@@ -282,9 +282,9 @@ All mutative API endpoints validate CSRF origin headers against the server `Host
 | `/api/state` | `GET` | Snapshot of full application state (tasks, approvals, cleared drafts, stats, config). |
 | `/api/health` | `GET` | Router health status, active mode (`live` / `mock`), usable models, and cooldown timers. |
 | `/api/data` | `GET` | Retrieve database metrics (task counts, key counts, storage mode). |
-| `/api/data` | `DELETE` | Purge all tasks, drafts, steps, reviews, and logs. |
-| `/api/data/sync` | `POST` | Bidirectional export/import endpoint for client `localStorage` synchronization. |
-| `/api/llm/keys` | `POST` | Register a new provider API key in server memory. |
+| `/api/data` | `POST` | Clear tasks, API keys, or everything. |
+| `/api/data/sync` | `POST` | One-time move of the old browser copy into the database file. |
+| `/api/llm/keys` | `POST` | Register a new provider API key. |
 | `/api/llm/models/[id]` | `PATCH` | Toggle model enablement or adjust priority tier. |
 | `/api/llm/actions` | `POST` | Reset model cooldowns or execute router health check completions. |
 

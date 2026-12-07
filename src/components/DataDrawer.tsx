@@ -1,5 +1,6 @@
 "use client";
 
+import { forgetBrowserCopy } from "@/lib/browserCopy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dataApi, type DataInfo } from "@/lib/client";
 import { Icon } from "./ui";
@@ -35,16 +36,7 @@ export function DataDrawer({ onClose, onChanged, say }: { onClose: () => void; o
     try {
       const res = await dataApi.clear(a.scope);
       setInfo(res);
-      if (typeof window !== "undefined") {
-        if (a.scope === "all") {
-          localStorage.removeItem("todo_agent_storage");
-          document.cookie = "todo_storage_sync=; path=/; max-age=0; SameSite=Lax";
-        } else {
-          const updated = await dataApi.export();
-          localStorage.setItem("todo_agent_storage", JSON.stringify(updated));
-          document.cookie = `todo_storage_sync=${Date.now()}; path=/; max-age=31536000; SameSite=Lax`;
-        }
-      }
+      forgetBrowserCopy(); // a leftover copy must not bring cleared data back
       say("Done");
       onChanged();
     } catch (err) {
@@ -70,14 +62,14 @@ export function DataDrawer({ onClose, onChanged, say }: { onClose: () => void; o
         </h2>
         <div className="drawer-scroll">
           <p className="lead">
-            Everything is saved in your browser storage (<code>localStorage</code>) on localhost. Nothing is stored in a disk folder. Clearing your browser data or using the actions below resets your data.
+            Everything, including your API keys (not encrypted), is saved in one database file on this computer. The browser keeps no copy.
           </p>
 
           {info && (
             <section className="block">
               <h3>Where it lives</h3>
               <p className="pathbox mono">{info.path}</p>
-              <button className="link" onClick={() => void navigator.clipboard.writeText(info.path).then(() => say("Storage label copied"))}>
+              <button className="link" onClick={() => void navigator.clipboard.writeText(info.path).then(() => say("Path copied"))}>
                 <Icon name="copy" size={13} /> Copy location
               </button>
               <dl className="facts">

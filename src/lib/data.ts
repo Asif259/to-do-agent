@@ -1,3 +1,4 @@
+import { recoverStuck } from "./store";
 import fs from "node:fs";
 import path from "node:path";
 import type { Db } from "./db";
@@ -117,19 +118,19 @@ export function importAll(db: Db, data: Partial<ExportData>): void {
   })();
 }
 
+/** Take in the copy older versions kept in the browser, but never over data already saved. */
+export function adoptBrowserCopy(db: Db, data: Partial<ExportData>): boolean {
+  if (db.prepare("SELECT 1 FROM tasks UNION ALL SELECT 1 FROM llm_keys LIMIT 1").get()) return false;
+  importAll(db, data);
+  recoverStuck(db); // the copy may hold tasks that were mid-run
+  return true;
+}
+
 /** Where everything is stored, and how much there is. */
 export function dataInfo(db: Db, file: string) {
   const count = (table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
   if (file === ":memory:") {
-    const json = JSON.stringify(exportAll(db));
-    return {
-      path: "Browser Local Storage (localhost)",
-      bytes: Buffer.byteLength(json, "utf8"),
-      tasks: count("tasks"),
-      drafts: count("outbox"),
-      keys: count("llm_keys"),
-      models: count("llm_models"),
-    };
+    return { path: "In memory only (lost on restart)", bytes: 0, tasks: count("tasks"), drafts: count("outbox"), keys: count("llm_keys"), models: count("llm_models") };
   }
   const abs = path.resolve(/* turbopackIgnore: true */ file);
   let bytes = 0;

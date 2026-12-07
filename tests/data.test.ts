@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/lib/config";
 import { openDb } from "../src/lib/db";
-import { clearData, dataInfo, DataError, exportAll, importAll } from "../src/lib/data";
+import { adoptBrowserCopy, clearData, dataInfo, DataError, exportAll, importAll } from "../src/lib/data";
 import { addKey } from "../src/lib/router/admin";
 import { addTasks, getState, saveWork, updateTask } from "../src/lib/store";
 import { decideOutbox } from "../src/lib/store";
@@ -63,12 +63,19 @@ describe("cleared drafts", () => {
 });
 
 describe("default storage", () => {
-  it("defaults config and openDb to in-memory database", () => {
-    const cfg = loadConfig({});
-    expect(cfg.dbFile).toBe(":memory:");
-    const db = openDb();
-    expect(db.memory).toBe(true);
-    db.close();
+  it("defaults to a database file, so nothing depends on the browser", () => {
+    expect(loadConfig({}).dbFile).toBe("data/todo.db");
+  });
+
+  it("adopts an old browser copy only into an empty database", () => {
+    const copy = exportAll(seeded().db);
+    copy.tasks[0].status = "working";
+    const db = openDb(":memory:");
+    expect(adoptBrowserCopy(db, copy)).toBe(true);
+    expect(dataInfo(db, ":memory:")).toMatchObject({ tasks: 1, keys: 1 });
+    expect(getState(db).tasks[0].status).toBe("inbox");
+    expect(adoptBrowserCopy(db, { tasks: [] })).toBe(false);
+    expect(dataInfo(db, ":memory:").tasks).toBe(1);
   });
 
   it("exports and imports complete application state", () => {
@@ -87,8 +94,6 @@ describe("default storage", () => {
     expect(info.tasks).toBe(1);
     expect(info.drafts).toBe(1);
     expect(info.keys).toBe(1);
-    expect(info.path).toBe("Browser Local Storage (localhost)");
-    expect(info.bytes).toBeGreaterThan(0);
 
     const state = getState(db2);
     expect(state.tasks[0].title).toBe("t");

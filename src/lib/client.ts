@@ -1,9 +1,8 @@
 import type { PendingDraft, TaskCard, getDetail, getState } from "./store";
-import type { ExportData } from "./data";
 import type { RouterState } from "./router/types";
 import type { Channel, Pile, Status } from "./types";
 
-export type { RouterState, ExportData };
+export type { RouterState };
 
 export type TaskCardT = TaskCard;
 export type DraftT = PendingDraft;
@@ -73,12 +72,7 @@ export const dataApi = {
     return (await res.json()) as DataInfo;
   },
   clear: (clear: "tasks" | "keys" | "all") => send<DataInfo>("POST", "/api/data", { clear }),
-  export: async (): Promise<ExportData> => {
-    const res = await fetch("/api/data/sync", { cache: "no-store" });
-    if (!res.ok) throw new Error("Could not export storage data");
-    return (await res.json()) as ExportData;
-  },
-  import: (data: Partial<ExportData>) => send<{ ok: boolean }>("POST", "/api/data/sync", data),
+  adoptBrowserCopy: (data: unknown) => send<{ imported: boolean }>("POST", "/api/data/sync", data),
 };
 
 export const llmApi = {

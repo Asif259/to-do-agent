@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, dataApi, isBusy, type AppState, type Detail, type Health, type TaskCardT } from "@/lib/client";
+import { moveBrowserCopy } from "@/lib/browserCopy";
+import { api, isBusy, type AppState, type Detail, type Health, type TaskCardT } from "@/lib/client";
 import { DataDrawer } from "./DataDrawer";
 import { Footer } from "./Footer";
 import { TaskDrawer } from "./Drawer";
@@ -12,15 +13,6 @@ import { AgentView } from "./views/AgentView";
 import { ApprovalsView } from "./views/ApprovalsView";
 import { BoardView } from "./views/BoardView";
 import { TodayView } from "./views/TodayView";
-
-export const STORAGE_KEY = "todo_agent_storage";
-export const COOKIE_NAME = "todo_storage_sync";
-
-function setSyncCookie() {
-  if (typeof document !== "undefined") {
-    document.cookie = `${COOKIE_NAME}=${Date.now()}; path=/; max-age=31536000; SameSite=Lax`;
-  }
-}
 
 function headline(tasks: TaskCardT[]): { title: string; detail: string } {
   const open = tasks.filter((t) => t.status !== "done");
@@ -56,61 +48,17 @@ export function Dashboard() {
     toastTimer.current = setTimeout(() => setToast(null), 4000);
   }, []);
 
-  const hydratedRef = useRef(false);
-  const lastSavedRef = useRef<string>("");
-  const healthRef = useRef<Health | null>(null);
-
-  const persistToStorage = useCallback(async () => {
-    if (typeof window === "undefined") return;
-    try {
-      const exportData = await dataApi.export();
-      const json = JSON.stringify(exportData);
-      if (json !== lastSavedRef.current) {
-        lastSavedRef.current = json;
-        localStorage.setItem(STORAGE_KEY, json);
-        setSyncCookie();
-      }
-    } catch {
-      /* ignore sync errors during polling */
-    }
-  }, []);
-
-  const syncToServer = useCallback(async () => {
-    if (hydratedRef.current || typeof window === "undefined") return;
-    hydratedRef.current = true;
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const data = JSON.parse(raw);
-      if (data && ((data.tasks && data.tasks.length > 0) || (data.llm_keys && data.llm_keys.length > 0) || (data.settings && data.settings.length > 0))) {
-        const res = await fetch("/api/state", { cache: "no-store" });
-        if (res.ok) {
-          const current = (await res.json()) as AppState;
-          if (current.tasks.length === 0) {
-            await dataApi.import(data);
-            setSyncCookie();
-          }
-        }
-      }
-    } catch (err) {
-      console.error("Hydration from localStorage failed", err);
-    }
-  }, []);
-
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/state", { cache: "no-store" });
       if (res.ok) {
         const appState = (await res.json()) as AppState;
         setState(appState);
-        if (hydratedRef.current && (appState.tasks.length > 0 || (healthRef.current && healthRef.current.total > 0))) {
-          void persistToStorage();
-        }
       }
     } catch {
       /* the next poll tries again */
     }
-  }, [persistToStorage]);
+  }, []);
 
   const loadDetail = useCallback(async (id: number) => {
     const res = await fetch(`/api/tasks/${id}`, { cache: "no-store" });
@@ -123,7 +71,6 @@ export function Dashboard() {
       const res = await fetch("/api/health", { cache: "no-store" });
       if (res.ok) {
         const h = (await res.json()) as Health;
-        healthRef.current = h;
         setHealth(h);
       }
     } catch {
@@ -134,13 +81,13 @@ export function Dashboard() {
   // One-time initialization on mount
   useEffect(() => {
     async function init() {
-      await syncToServer();
+      await moveBrowserCopy();
       await load();
       await checkHealth();
     }
     void init();
     setToday(new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }));
-  }, [syncToServer, load, checkHealth]);
+  }, [load, checkHealth]);
 
   // Periodic polling for tasks (1.2s if busy, 4s if idle)
   const active = !!state?.tasks.some((t) => isBusy(t.status));
@@ -311,7 +258,6 @@ export function Dashboard() {
           onClose={closePanel}
           onChanged={() => {
             void checkHealth();
-            void persistToStorage();
           }}
           say={say}
         />

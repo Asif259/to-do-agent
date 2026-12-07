@@ -11,6 +11,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     mode: env.LLM_MODE === "mock" ? "mock" : "live",
     workerConcurrency: Number.isFinite(concurrency) && concurrency > 0 ? Math.min(concurrency, 8) : 3,
     maxRevisions: 1,
-    dbFile: env.TODO_DB?.trim() || ":memory:",
+    dbFile: env.TODO_DB?.trim() || "data/todo.db",
   };
 }
